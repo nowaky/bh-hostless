@@ -19,6 +19,16 @@ echo "Baihu 启动与恢复"
 echo "监听端口：${BAIHU_PORT}"
 echo "======================================"
 
+echo "========== Node.js 环境诊断 =========="
+
+echo "检查 Node.js："
+which node 2>&1
+
+echo "检查 Mise Node.js："
+mise which node 2>&1
+
+echo "======================================"
+
 # 配置 PM2 运行环境
 PM2_PATH_FILE="/usr/local/share/baihu/pm2-path"
 
