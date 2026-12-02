@@ -53,10 +53,47 @@ find /app/envs /app/.cache /root -path '*/node_modules/pm2/bin/pm2' -type f 2>/d
 
 echo "=============================================="
 
+
+echo "========== npm 全局目录诊断 =========="
+
+NODE_BIN="$(mise which node)"
+NODE_DIR="$(dirname "$NODE_BIN")"
+NPM_BIN="$NODE_DIR/npm"
+
+echo "Node.js：$NODE_BIN"
+echo "npm：$NPM_BIN"
+
+ls -l "$NPM_BIN" 2>&1
+
+echo "npm 全局安装根目录："
+"$NPM_BIN" root -g 2>&1
+
+echo "npm 全局安装包："
+"$NPM_BIN" list -g --depth=0 2>&1
+
+echo "======================================"
+
+
 # 配置 PM2 运行环境
 PM2_PATH_FILE="/usr/local/share/baihu/pm2-path"
 
 if [ ! -s "$PM2_PATH_FILE" ]; then
+    echo "错误：PM2 路径文件不存在：$PM2_PATH_FILE"
+    exit 1
+fi
+
+PM2_PATH="$(cat "$PM2_PATH_FILE")"
+NODE_BIN="$(mise which node)"
+
+if [ ! -f "$PM2_PATH" ]; then
+    echo "错误：PM2 实际文件不存在：$PM2_PATH"
+    exit 1
+fi
+
+echo "PM2 路径: $PM2_PATH"
+echo "Node.js 路径: $NODE_BIN"
+
+if [ ! -f "$PM2_PATH_FILE" ]; then
     echo "错误：PM2 路径文件不存在：$PM2_PATH_FILE"
     exit 1
 fi
@@ -109,10 +146,38 @@ RESET_RESPONSE=$(
   --data-raw "{\"old_password\":\"$DEFAULT_PASSWORD\",\"new_password\":\"$ADMIN_PASSWORD\"}"
 )
 
+
+echo "========== 密码重置诊断 =========="
+
+echo "ADMIN_PASSWORD 是否已设置："
+if [ -n "$ADMIN_PASSWORD" ]; then
+    echo "已设置"
+else
+    echo "未设置或为空"
+fi
+
+echo "DEFAULT_PASSWORD 是否已提取："
+if [ -n "$DEFAULT_PASSWORD" ]; then
+    echo "已提取"
+else
+    echo "提取失败"
+fi
+
+echo "Cookie 文件检查："
+if [ -f cookies.txt ]; then
+    ls -l cookies.txt
+    grep -q 'BHToken' cookies.txt && echo "发现 BHToken" || echo "没有发现 BHToken"
+else
+    echo "cookies.txt 不存在"
+fi
+
+echo "=================================="
+
 echo "密码重置请求完成"
 echo "$RESET_RESPONSE"
 
 echo "======================写入rclone配置========================"
+
 
 mkdir -p /app/.cache/baihu/configs/rclone
 
@@ -123,6 +188,7 @@ if [ -n "$RCLONE_CONF" ]; then
     export RCLONE_CONFIG="/app/.cache/baihu/configs/rclone/rclone.conf"
 
     echo "Rclone 配置写入成功"
+
 
     echo "##########同步备份############"
 
@@ -158,4 +224,3 @@ fi
 echo "Baihu successful 🎉"
 
 tail -f /dev/null
-
