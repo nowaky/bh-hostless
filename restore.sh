@@ -19,7 +19,9 @@ echo "Baihu 启动与恢复"
 echo "监听端口：${BAIHU_PORT}"
 echo "======================================"
 
+
 # Hostless 运行时 PM2 路径诊断
+
 echo "========== 运行时 PM2 路径诊断 =========="
 echo "检查 /app/.cache："
 ls -ld /app/.cache /app/.cache/baihu 2>&1
@@ -32,6 +34,7 @@ echo "检查 PM2 实际文件："
 ls -l /app/envs/mise/installs/node/23.11.1/lib/node_modules/pm2/bin/pm2 2>&1
 
 echo "========================================"
+
 
 echo "========== 运行时 Node.js 环境诊断 =========="
 
@@ -54,24 +57,6 @@ find /app/envs /app/.cache /root -path '*/node_modules/pm2/bin/pm2' -type f 2>/d
 echo "=============================================="
 
 
-echo "========== npm 全局目录诊断 =========="
-
-NODE_BIN="$(mise which node)"
-NODE_DIR="$(dirname "$NODE_BIN")"
-NPM_BIN="$NODE_DIR/npm"
-
-echo "Node.js：$NODE_BIN"
-echo "npm：$NPM_BIN"
-
-ls -l "$NPM_BIN" 2>&1
-
-echo "npm 全局安装根目录："
-"$NPM_BIN" root -g 2>&1
-
-echo "npm 全局安装包："
-"$NPM_BIN" list -g --depth=0 2>&1
-
-echo "======================================"
 
 
 # 配置 PM2 运行环境
@@ -142,36 +127,11 @@ sleep 1
 
 RESET_RESPONSE=$(
   curl -b /tmp/baihu-cookies.txt "http://localhost:${BAIHU_PORT}/api/v1/settings/password" \
-  -H 'content-type: application/json' \
-  --data-raw "{\"old_password\":\"$DEFAULT_PASSWORD\",\"new_password\":\"$ADMIN_PASSWORD\"}"
+  -H 'content-type: application/json' \  
+  --data-raw "{\"old_password\":\"$DEFAULT_PASSWORD\",\"new_password\":\"$ADMIN_PASSWORD\"}" \
+    -w '\nHTTP 状态码：%{http_code}\n'
 )
 
-
-echo "========== 密码重置诊断 =========="
-
-echo "ADMIN_PASSWORD 是否已设置："
-if [ -n "$ADMIN_PASSWORD" ]; then
-    echo "已设置"
-else
-    echo "未设置或为空"
-fi
-
-echo "DEFAULT_PASSWORD 是否已提取："
-if [ -n "$DEFAULT_PASSWORD" ]; then
-    echo "已提取"
-else
-    echo "提取失败"
-fi
-
-echo "Cookie 文件检查："
-if [ -f cookies.txt ]; then
-    ls -l cookies.txt
-    grep -q 'BHToken' cookies.txt && echo "发现 BHToken" || echo "没有发现 BHToken"
-else
-    echo "cookies.txt 不存在"
-fi
-
-echo "=================================="
 
 echo "密码重置请求完成"
 echo "$RESET_RESPONSE"
