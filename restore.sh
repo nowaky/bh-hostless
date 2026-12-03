@@ -70,22 +70,6 @@ fi
 PM2_PATH="$(cat "$PM2_PATH_FILE")"
 NODE_BIN="$(mise which node)"
 
-if [ ! -f "$PM2_PATH" ]; then
-    echo "错误：PM2 实际文件不存在：$PM2_PATH"
-    exit 1
-fi
-
-echo "PM2 路径: $PM2_PATH"
-echo "Node.js 路径: $NODE_BIN"
-
-if [ ! -f "$PM2_PATH_FILE" ]; then
-    echo "错误：PM2 路径文件不存在：$PM2_PATH_FILE"
-    exit 1
-fi
-
-PM2_PATH="$(cat "$PM2_PATH_FILE")"
-NODE_BIN="$(mise which node)"
-
 if [ -z "$PM2_PATH" ] || [ ! -f "$PM2_PATH" ]; then
     echo "错误：PM2 文件不存在：$PM2_PATH"
     exit 1
@@ -103,6 +87,7 @@ echo "Node.js 路径: $NODE_BIN"
 
 # 开启白虎服务
 "$NODE_BIN" "$PM2_PATH" start "./baihu server" --name baihu
+
 
 echo "10秒后开始恢复任务..."
 sleep 10
@@ -123,18 +108,34 @@ curl -c /tmp/baihu-cookies.txt -s -D - -o /dev/null \
 | awk -F'[=;]' '/Set-Cookie: BHToken=/{print $2}'
 )
 
+
 sleep 1
 
 RESET_RESPONSE=$(
-  curl -b /tmp/baihu-cookies.txt "http://localhost:${BAIHU_PORT}/api/v1/settings/password" \
-  -H 'content-type: application/json' \  
-  --data-raw "{\"old_password\":\"$DEFAULT_PASSWORD\",\"new_password\":\"$ADMIN_PASSWORD\"}" \
-    -w '\nHTTP 状态码：%{http_code}\n'
+  curl -sS -b /tmp/baihu-cookies.txt \
+    "http://localhost:${BAIHU_PORT}/api/v1/settings/password" \
+    -H 'content-type: application/json' \
+    --data-raw "{\"old_password\":\"$DEFAULT_PASSWORD\",\"new_password\":\"$ADMIN_PASSWORD\"}" \
+    -w '\n%{http_code}'
 )
 
+CURL_STATUS=$?
 
-echo "密码重置请求完成"
-echo "$RESET_RESPONSE"
+HTTP_CODE=$(printf '%s\n' "$RESET_RESPONSE" | tail -n 1)
+RESPONSE_BODY=$(printf '%s\n' "$RESET_RESPONSE" | sed '$d')
+
+if [ "$CURL_STATUS" -ne 0 ] || [ "$HTTP_CODE" != "200" ]; then
+  echo "❌ 密码重置失败"
+  echo "HTTP 状态码：$HTTP_CODE"
+  echo "$RESPONSE_BODY"
+  exit 1
+fi
+
+echo "✔ 密码重置请求完成"
+echo "HTTP 状态码：$HTTP_CODE"
+echo "$RESPONSE_BODY"
+
+
 
 echo "======================写入rclone配置========================"
 
